@@ -29,14 +29,7 @@ def calculate_user_similarity(user_item_matrix):
     
     user_item_filled = user_item_normalized.fillna(0)
     
-    user_item_squared = user_item_filled ** 2
-    
-    row_sums = user_item_squared.sum(axis=1)
-    row_sums_sqrt = np.sqrt(row_sums)
-    
-    user_item_adjusted = user_item_filled.div(row_sums_sqrt, axis=0)
-    
-    similarity_matrix = user_item_adjusted.dot(user_item_adjusted.T)
+    similarity_matrix = user_item_filled.dot(user_item_filled.T)
     
     similarity_matrix = similarity_matrix.clip(lower=-1, upper=1)
     
@@ -54,15 +47,7 @@ def calculate_item_similarity(user_item_matrix):
     
     user_item_normalized = user_item_centered.div(norms, axis=1)
     
-    item_counts = (user_item_matrix > 0).sum(axis=0)
-    
-    item_weights = np.log1p(item_counts) / item_counts.max()
-    
-    user_item_weighted = user_item_normalized.mul(item_weights, axis=1)
-    
-    similarity_matrix = user_item_weighted.T.dot(user_item_weighted)
-    
-    similarity_matrix = similarity_matrix / (item_weights + 0.001)
+    similarity_matrix = user_item_normalized.T.dot(user_item_normalized)
     
     np.fill_diagonal(similarity_matrix.values, 0)
     
@@ -83,27 +68,11 @@ def calculate_user_engagement(df):
     
     user_stats['rating_std'] = user_stats['rating_std'].fillna(0)
     
-    user_stats_sorted = user_stats.sort_values('total_interactions', ascending=False)
-    
-    user_stats_sorted['interaction_rank'] = range(1, len(user_stats_sorted) + 1)
-    
-    user_stats_sorted['interaction_weight'] = 1 / np.log1p(user_stats_sorted['interaction_rank'])
-    
-    user_stats_sorted['weighted_rating'] = (
-        user_stats_sorted['avg_rating'] * user_stats_sorted['interaction_weight']
-    )
-    
-    user_stats_sorted['normalized_view'] = (
-        user_stats_sorted['avg_view_duration'] - user_stats_sorted['avg_view_duration'].min()
-    ) / (user_stats_sorted['avg_view_duration'].max() - user_stats_sorted['avg_view_duration'].min() + 0.001)
-    
-    user_stats = user_stats_sorted
-    
     user_stats['engagement_score'] = (
         user_stats['total_interactions'] * 0.3 +
-        user_stats['weighted_rating'] * 10 * 0.2 +
+        user_stats['avg_rating'] * 10 * 0.2 +
         user_stats['total_purchases'] * 5 * 0.3 +
-        user_stats['normalized_view'] * 0.2
+        user_stats['avg_view_duration'] * 0.2
     )
     
     return user_stats
